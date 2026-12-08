@@ -59,7 +59,11 @@ export default function LoginScreen({ onLogin, notice }) {
 
         <Button title="로그인" onPress={handleLogin} loading={loading} />
         <Button title="예시 데이터로 둘러보기" variant="outline" onPress={() => onLogin({ mode: 'demo', user: null })} />
-        <Text style={[ui.sub, styles.server]}>서버: {API_URL}</Text>
+        {process.env.EXPO_PUBLIC_DEMO_ONLY === '1' ? (
+          <Text style={[ui.sub, styles.server]}>배포판은 서버 없이 예시 데이터로만 동작해요. 위 버튼을 눌러 둘러보세요.</Text>
+        ) : (
+          <Text style={[ui.sub, styles.server]}>서버: {API_URL}</Text>
+        )}
       </View>
     </KeyboardAvoidingView>
   )

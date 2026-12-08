@@ -24,6 +24,17 @@ npx expo start --web   # PC 브라우저
 
 `.env`의 `EXPO_PUBLIC_API_URL`에 서버 주소를 넣는다. 휴대폰에서는 `localhost` 대신 PC의 IP를 쓴다.
 
+## 웹 배포 (GitHub Pages)
+
+배포 주소: https://yws3267.github.io/LMapp/ — 서버 없이 **예시 데이터 모드**로만 동작한다.
+
+```bash
+EXPO_BASE_URL=/LMapp EXPO_PUBLIC_DEMO_ONLY=1 npx expo export --platform web --output-dir dist
+touch dist/.nojekyll   # _expo 폴더가 무시되지 않게
+```
+
+`dist` 내용을 `gh-pages` 브랜치에 올리고, 저장소 Settings → Pages에서 `gh-pages` 브랜치를 고른다.
+
 ## 지금 범위
 
 - 승인 버튼은 `pending` + `outcome: ready` + 변경 1건 이상 + 확인 기한 전일 때만 보인다.
