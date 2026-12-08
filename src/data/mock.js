@@ -1,52 +1,23 @@
-/** 예시 데이터 (백엔드 응답과 같은 모양) */
+/** 예시 데이터 (백엔드 응답과 같은 모양). 서버·AI를 부르지 않는다. */
 
 const MIN = 60 * 1000
 const at = (minutesFromNow) => new Date(Date.now() + minutesFromNow * MIN).toISOString()
+const today = () => new Date(Date.now() + 9 * 60 * MIN).toISOString().slice(0, 10)
 
-export function mockBriefing() {
-  return {
-    date: new Date().toISOString().slice(0, 10),
-    timezone: 'Asia/Seoul',
-    generatedAt: at(0),
-    personalizationEnabled: true,
-    summary: {
-      text: '팀 회의에 가려면 권장 출발 시각에 맞춰 나가세요. 발표가 있으니 출발 30분 전부터 준비를 시작하는 걸 추천해요.',
-      source: 'ai',
-    },
-    departures: [
-      {
-        scheduleId: 101,
-        title: '캡스톤 팀 회의',
-        category: 'study',
-        startAt: at(150),
-        destination: { name: '중부대학교 고양캠퍼스' },
-        origin: { type: 'home' },
-        travelMinutes: 42,
-        travelBasis: 'predicted',
-        distanceMeters: 18300,
-        baseBufferMinutes: 10,
-        weatherAdjustmentMinutes: 10,
-        bufferMinutes: 20,
-        weather: { status: 'ok', rainy: true, condition: '약한 비', temp: 11, precipitationProb: 70 },
-        recommendedDepartureAt: at(85),
-        late: null,
-      },
-    ],
-    preparations: [
-      {
-        scheduleId: 101,
-        title: '캡스톤 팀 회의 (발표)',
-        startAt: at(150),
-        reason: 'presentation',
-        label: '발표',
-        leadMinutes: 30,
-        recommendedDepartureAt: at(85),
-        prepareStartAt: at(55),
-        isPast: false,
-      },
-    ],
-    notices: [],
-  }
+export function mockSchedules() {
+  return [
+    { id: 101, title: '캡스톤 최종 발표 리허설', timeMode: 'timed', startAt: at(120), endAt: at(180), category: 'meeting', status: 'scheduled' },
+    { id: 102, title: '네트워크 과제', timeMode: 'timed', startAt: at(150), endAt: at(240), category: 'study', status: 'scheduled' },
+    { id: 103, title: '인터넷보안전문가 특강', timeMode: 'timed', startAt: at(1500), endAt: at(1620), category: 'study', status: 'scheduled' },
+    { id: 104, title: '최종 발표', timeMode: 'date_only', startDate: today(), endDate: null, category: 'personal', status: 'scheduled' },
+  ]
+}
+
+export function mockTodos() {
+  return [
+    { id: 55, title: '발표 자료 마무리', dueDate: today(), estimatedMinutes: 60, isCompleted: false, scheduleId: null },
+    { id: 56, title: '리눅스 증명 준비', dueDate: null, estimatedMinutes: 90, isCompleted: false, scheduleId: null },
+  ]
 }
 
 export function mockProposals() {
@@ -57,11 +28,7 @@ export function mockProposals() {
       trigger: 'automatic',
       outcome: 'ready',
       window: { timezone: 'Asia/Seoul' },
-      decision: {
-        source: 'ai',
-        action: 'select',
-        reason: '팀 회의와 과제 작업 시간이 30분 겹쳐요. 과제 작업을 회의 뒤로 옮기면 마감 전에 끝낼 수 있어요.',
-      },
+      decision: { source: 'mock', action: 'select', reason: '리허설과 과제 시간이 30분 겹쳐요. 과제를 리허설 뒤로 옮기는 안이에요.' },
       changes: [
         {
           kind: 'move_schedule',
@@ -69,8 +36,8 @@ export function mockProposals() {
           title: '네트워크 과제',
           durationMinutes: 90,
           reasonCode: 'SCHEDULE_CONFLICT',
-          before: { startAt: at(140), endAt: at(230) },
-          after: { startAt: at(270), endAt: at(360) },
+          before: { startAt: at(150), endAt: at(240) },
+          after: { startAt: at(195), endAt: at(285) },
         },
       ],
       unplaced: [],
@@ -87,7 +54,7 @@ export function mockProposals() {
       changes: [
         {
           kind: 'schedule_todo',
-          todoId: 55,
+          todoId: 57,
           title: '리눅스 실습 정리',
           durationMinutes: 60,
           reasonCode: 'TODO_DEADLINE',
@@ -98,6 +65,21 @@ export function mockProposals() {
       unplaced: [],
       issues: [],
       expiresAt: null,
+    },
+  ]
+}
+
+export function mockInvitations() {
+  return [
+    {
+      id: '31',
+      title: '캡스톤 팀 회고',
+      status: 'pending',
+      startAt: at(2880),
+      endAt: at(2940),
+      responseDeadlineAt: at(1440),
+      participants: [{ nickname: '김민석', response: 'accepted' }, { nickname: '안태규', response: 'pending' }, { nickname: '고연우', response: 'pending' }],
+      my: { response: 'pending', personalPlanStatus: 'needs_review' },
     },
   ]
 }
@@ -113,15 +95,6 @@ export function mockAlerts() {
       answer: null,
       createdAt: at(-230),
     },
-    {
-      id: '500',
-      proposalId: '9000',
-      kind: 'auto_applied',
-      detail: { title: '리눅스 실습 정리', reason: '허용한 범위 안에서 일정을 배치했어요.' },
-      isRead: true,
-      answer: null,
-      createdAt: at(-310),
-    },
   ]
 }
 
@@ -129,9 +102,23 @@ export function mockSettings() {
   return {
     replanningEnabled: true,
     autoReplanningEnabled: true,
-    aiExplanationEnabled: true,
-    aiPersonalizationEnabled: true,
+    aiExplanationEnabled: false,
+    aiPersonalizationEnabled: false,
     autoApplyEnabled: false,
     timezone: 'Asia/Seoul',
+  }
+}
+
+/** 예시 모드 자연어 입력: 저장 안 되는 확인 카드만 보여준다 */
+export function mockInterpret(text) {
+  return {
+    mode: 'confirm',
+    intent: 'schedule.create',
+    message: `예시 모드예요. 서버에 연결하면 "${text}"를 해석해 확인 카드로 보여줘요.`,
+    card: { title: text, rows: [{ label: '상태', value: '예시 · 저장되지 않음' }] },
+    confirmation: { required: true, action: '예시로 추가', destructive: false },
+    interpretation: { source: 'mock', status: 'succeeded' },
+    draftId: 'mock-draft-0000000001',
+    revision: 1,
   }
 }

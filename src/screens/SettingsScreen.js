@@ -4,14 +4,14 @@ import { Button, Card, ErrorBox, Loading, colors, styles as ui } from '../compon
 
 /** 설정: GET / PATCH /replanning/settings */
 const ITEMS = [
-  { key: 'aiPersonalizationEnabled', title: 'AI 개인화', desc: '일정·할 일을 AI 브리핑과 제안에 사용해요.' },
-  { key: 'replanningEnabled', title: '일정 재계획', desc: '겹치는 일정과 마감이 가까운 할 일을 점검해요.' },
-  { key: 'autoReplanningEnabled', title: '자동 제안', desc: '묻지 않아도 필요할 때 변경안을 먼저 만들어요. 반영은 승인 후에만 해요.' },
-  { key: 'aiExplanationEnabled', title: 'AI 설명', desc: '변경안을 고른 이유를 AI가 설명해요.' },
+  { key: 'replanningEnabled', title: '일정 재계획', desc: '겹치는 일정과 마감이 가까운 할 일을 찾아 변경안을 만들어요.' },
+  { key: 'autoReplanningEnabled', title: '겹침 자동 확인', desc: '묻지 않아도 필요할 때 변경안을 먼저 준비해요. 반영은 승인 후에만 해요.' },
+  { key: 'aiExplanationEnabled', title: 'AI 시간 추천 동의', desc: '검증된 후보 중에서 AI가 시간을 골라요. 끄면 규칙 기반으로만 추천해요.' },
+  { key: 'aiPersonalizationEnabled', title: '개인화 (선택)', desc: '저장한 선호를 AI 추천에 함께 써요. 끄면 선호 정보를 AI에 보내지 않아요.' },
   {
     key: 'autoApplyEnabled',
     title: '허용 범위 안 자동 적용',
-    desc: '내가 허용한 작업만, 정한 범위 안에서 승인 없이 옮겨요. 이동 범위·점검 시각 설정이 필요해요.',
+    desc: '내가 허용한 작업만, 정한 범위 안에서 승인 없이 옮겨요. 기본은 꺼짐이에요.',
   },
 ]
 

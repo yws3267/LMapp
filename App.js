@@ -1,39 +1,81 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import LoginScreen from './src/screens/LoginScreen.js'
 import HomeScreen from './src/screens/HomeScreen.js'
 import ProposalsScreen from './src/screens/ProposalsScreen.js'
-import AlertsScreen from './src/screens/AlertsScreen.js'
+import InboxScreen from './src/screens/InboxScreen.js'
 import SettingsScreen from './src/screens/SettingsScreen.js'
 import { createSource } from './src/data/source.js'
-import { clearToken } from './src/storage/token.js'
+import { clearToken, getToken } from './src/storage/token.js'
+import { setUnauthorizedHandler } from './src/api/client.js'
+import { getMe } from './src/api/lifemate.js'
 import { colors } from './src/components/ui.js'
 
-/** 로그인 → 하단 탭 4개 (브리핑 · 제안 · 알림 · 설정) */
+/** 로그인 → 하단 탭 4개 (홈 · 변경안 · 초대·알림 · 설정) */
 const TABS = [
-  { key: 'home', label: '브리핑', title: '오늘의 AI 브리핑' },
-  { key: 'proposals', label: '제안', title: '일정 변경 제안' },
-  { key: 'alerts', label: '알림', title: '알림 · 완료 확인' },
-  { key: 'settings', label: '설정', title: '개인화 · 동의 설정' },
+  { key: 'home', label: '홈', title: '말하면 정리되는 내 일정' },
+  { key: 'proposals', label: '변경안', title: '승인할 일정 변경안' },
+  { key: 'inbox', label: '초대·알림', title: '약속 초대 · 알림' },
+  { key: 'settings', label: '설정', title: '동의 · 설정' },
 ]
 
 export default function App() {
   const [session, setSession] = useState(null) // { mode: 'server' | 'demo', user }
+  const [restoring, setRestoring] = useState(true)
+  const [expired, setExpired] = useState(false)
   const [tab, setTab] = useState('home')
   const source = useMemo(() => (session ? createSource(session.mode) : null), [session])
 
   async function logout() {
     await clearToken()
-    setSession(null)
+    setSession(null) // 화면이 내려가며 입력·카드·목록도 함께 지워진다
     setTab('home')
+  }
+
+  useEffect(() => {
+    // 서버가 401을 주면 저장한 토큰을 버리고 로그인 화면으로
+    setUnauthorizedHandler(() => {
+      clearToken()
+      setSession((s) => (s?.mode === 'server' ? null : s))
+      setExpired(true)
+      setTab('home')
+    })
+    // 앱을 다시 열면 저장된 토큰을 /me로 확인해 로그인 유지
+    ;(async () => {
+      try {
+        if (await getToken()) {
+          const me = await getMe()
+          setSession({ mode: 'server', user: me.user ?? null })
+        }
+      } catch {
+        await clearToken()
+      } finally {
+        setRestoring(false)
+      }
+    })()
+    return () => setUnauthorizedHandler(null)
+  }, [])
+
+  if (restoring) {
+    return (
+      <View style={[styles.screen, { justifyContent: 'center' }]}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    )
   }
 
   if (!session) {
     return (
       <>
         <StatusBar style="dark" />
-        <LoginScreen onLogin={setSession} />
+        <LoginScreen
+          notice={expired ? '로그인이 만료됐어요. 다시 로그인해 주세요.' : ''}
+          onLogin={(next) => {
+            setExpired(false)
+            setSession(next)
+          }}
+        />
       </>
     )
   }
@@ -45,14 +87,14 @@ export default function App() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>{current.title}</Text>
         <Text style={[styles.mode, session.mode === 'demo' ? styles.modeDemo : styles.modeServer]}>
-          {session.mode === 'demo' ? '예시 데이터' : '서버 연결'}
+          {session.mode === 'demo' ? '예시 데이터 · AI 호출 없음' : '서버 연결'}
         </Text>
       </View>
 
       <View style={styles.body}>
-        {tab === 'home' && <HomeScreen source={source} />}
+        {tab === 'home' && <HomeScreen source={source} onNavigate={setTab} />}
         {tab === 'proposals' && <ProposalsScreen source={source} />}
-        {tab === 'alerts' && <AlertsScreen source={source} />}
+        {tab === 'inbox' && <InboxScreen source={source} />}
         {tab === 'settings' && <SettingsScreen source={source} user={session.user} onLogout={logout} />}
       </View>
 
@@ -78,7 +120,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerTitle: { fontSize: 22, fontWeight: '800', color: colors.text },
+  headerTitle: { fontSize: 20, flexShrink: 1, fontWeight: '800', color: colors.text },
   mode: { fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
   modeDemo: { backgroundColor: '#FFF4E6', color: '#D9480F' },
   modeServer: { backgroundColor: '#EBFBEE', color: '#2B8A3E' },

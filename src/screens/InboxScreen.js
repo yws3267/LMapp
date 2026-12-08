@@ -1,21 +1,44 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { Badge, Button, Card, Empty, ErrorBox, Loading, styles as ui } from '../components/ui.js'
-import { ALERT_KIND, formatTime } from '../utils/format.js'
+import { ALERT_KIND, INVITATION_STATUS, MY_RESPONSE, formatTime } from '../utils/format.js'
 
-/** 알림 · 완료 확인: GET /replanning/alerts */
-export default function AlertsScreen({ source }) {
+function InvitationCard({ inv }) {
+  const accepted = (inv.participants ?? []).filter((p) => p.response === 'accepted').length
+  const total = (inv.participants ?? []).length
+  const myTurn = Boolean(inv.my) && ['pending', 'needs_rescheduling'].includes(inv.status) &&
+    (inv.my.response !== 'accepted' || inv.my.personalPlanStatus !== 'ready')
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+        <Badge tone={inv.status === 'confirmed' ? 'ok' : myTurn ? 'danger' : 'gray'}>{INVITATION_STATUS[inv.status] ?? '상태 확인 필요'}</Badge>
+        {!!inv.my?.response && <Badge tone="gray">{MY_RESPONSE[inv.my.response] ?? inv.my.response}</Badge>}
+      </View>
+      <Text style={ui.title}>{inv.title}</Text>
+      <Text style={ui.text}>{formatTime(inv.startAt)} ~ {formatTime(inv.endAt)}</Text>
+      {total > 0 && <Text style={ui.sub}>참석 동의 {accepted}/{total}명 · {(inv.participants ?? []).map((p) => p.nickname).join(', ')}</Text>}
+      {!!inv.responseDeadlineAt && inv.status === 'pending' && <Text style={ui.sub}>응답 기한: {formatTime(inv.responseDeadlineAt)}</Text>}
+      {myTurn && <Text style={[ui.sub, { color: '#C92A2A' }]}>응답과 개인 일정 변경 확인은 웹에서 해주세요.</Text>}
+    </Card>
+  )
+}
+
+/** 초대 · 알림: GET /invitations (보기만), GET /replanning/alerts */
+export default function InboxScreen({ source }) {
+  const [invitations, setInvitations] = useState([])
+  const [inviteError, setInviteError] = useState('')
   const [alerts, setAlerts] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
     setError('')
-    try {
-      setAlerts(await source.listAlerts())
-    } catch (err) {
-      setError(err.message)
-    }
+    setInviteError('')
+    const [inv, al] = await Promise.allSettled([source.listInvitations(), source.listAlerts()])
+    if (inv.status === 'fulfilled') setInvitations(inv.value)
+    else setInviteError(inv.reason?.message ?? '초대를 불러오지 못했어요.')
+    if (al.status === 'fulfilled') setAlerts(al.value)
+    else setError(al.reason?.message ?? '알림을 불러오지 못했어요.')
   }, [source])
 
   useEffect(() => {
@@ -39,6 +62,14 @@ export default function AlertsScreen({ source }) {
 
   return (
     <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 24 }}>
+      <Text style={ui.title}>약속 초대</Text>
+      {!!inviteError && <ErrorBox message={inviteError} onRetry={load} />}
+      {!inviteError && invitations.length === 0 && <Empty text="받은 약속 초대가 없어요." />}
+      {invitations.map((inv) => (
+        <InvitationCard key={inv.id} inv={inv} />
+      ))}
+
+      <Text style={[ui.title, { marginTop: 8 }]}>알림 · 완료 확인</Text>
       {!!error && <ErrorBox message={error} onRetry={load} />}
       {alerts?.length === 0 && <Empty text="새 알림이 없어요." />}
       {alerts?.map((a) => {

@@ -5,6 +5,12 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:808
 
 const TIMEOUT_MS = 10000
 
+// 401(로그인 만료)이면 App이 토큰·화면 데이터를 지우고 로그인으로 보낸다.
+let unauthorizedHandler = null
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, code = null } = {}) {
     super(message)
@@ -15,10 +21,10 @@ export class ApiError extends Error {
 }
 
 // { success, data, error } 에서 data만 꺼내고, 실패면 ApiError
-export async function request(path, { method = 'GET', body } = {}) {
+export async function request(path, { method = 'GET', body, timeout = TIMEOUT_MS } = {}) {
   const token = await getToken()
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeout)
 
   let res
   try {
@@ -43,6 +49,8 @@ export async function request(path, { method = 'GET', body } = {}) {
     json = await res.json()
   } catch {
   }
+
+  if (res.status === 401 && token && path !== '/auth/login') unauthorizedHandler?.()
 
   if (!res.ok || !json?.success) {
     const message = json?.error?.message || `요청을 처리하지 못했어요. (HTTP ${res.status})`

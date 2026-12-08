@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native'
 import { API_URL } from '../api/client.js'
 import { getMe, login } from '../api/lifemate.js'
-import { setToken } from '../storage/token.js'
+import { clearToken, setToken } from '../storage/token.js'
 import { Button, colors, styles as ui } from '../components/ui.js'
 
 /** 로그인 · 예시 데이터로 둘러보기 */
-export default function LoginScreen({ onLogin }) {
+export default function LoginScreen({ onLogin, notice }) {
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -22,11 +22,10 @@ export default function LoginScreen({ onLogin }) {
     try {
       const data = await login(identifier.trim(), password)
       await setToken(data.accessToken)
-      const user = await getMe()
-        .then((me) => me.user ?? null)
-        .catch(() => null)
-      onLogin({ mode: 'server', user })
+      const me = await getMe() // 토큰이 실제로 통하는지 확인
+      onLogin({ mode: 'server', user: me.user ?? null })
     } catch (err) {
+      await clearToken()
       setError(err.message)
     } finally {
       setLoading(false)
@@ -37,7 +36,8 @@ export default function LoginScreen({ onLogin }) {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.box}>
         <Text style={styles.logo}>AI LifeMate</Text>
-        <Text style={ui.sub}>AI가 먼저 제안하고, 실행은 내가 승인해요</Text>
+        <Text style={ui.sub}>말하면 정리되고, 바꾸는 건 내가 승인해요</Text>
+        {!!notice && <Text style={styles.error}>{notice}</Text>}
 
         <TextInput
           style={styles.input}
